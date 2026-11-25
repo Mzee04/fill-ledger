@@ -1,14 +1,15 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { clientRows } from "@/lib/ledger";
-import { fmtBps, fmtTime, fmtUsd, shortId } from "@/lib/format";
+import { fmtBps, fmtDate, fmtTime, fmtUsd, shortId } from "@/lib/format";
+import { Incomplete } from "@/components/Incomplete";
 
 export const metadata: Metadata = { title: "Clients" };
 export const dynamic = "force-dynamic";
 
 export default async function ClientsPage({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
   const { q = "" } = await searchParams;
-  const rows = await clientRows();
+  const { rows, complete } = await clientRows();
   const needle = q.trim().toLowerCase();
   const shown = needle ? rows.filter((r) => r.user.external_ref_id.toLowerCase().includes(needle) || r.user.user_id.includes(needle)) : rows;
   return (
@@ -25,6 +26,7 @@ export default async function ClientsPage({ searchParams }: { searchParams: Prom
           <input id="q" name="q" className="search" placeholder="Client reference or user id" defaultValue={q} />
         </form>
       </div>
+      <Incomplete complete={complete} what="users or transactions" />
       <section className="card flush">
         {shown.length === 0 ? (
           <div className="empty">
@@ -39,11 +41,24 @@ export default async function ClientsPage({ searchParams }: { searchParams: Prom
                   <th scope="col">Client reference</th>
                   <th scope="col">User id</th>
                   <th scope="col">Since</th>
-                  <th scope="col" className="num">Orders</th>
-                  <th scope="col" className="num">Filled</th>
-                  <th scope="col" className="num">Fees</th>
-                  <th scope="col" className="num">Avg vs ref</th>
-                  <th scope="col" className="num">Not filled</th>
+                  <th scope="col" className="num">
+                    Orders
+                  </th>
+                  <th scope="col" className="num">
+                    Fills
+                  </th>
+                  <th scope="col" className="num">
+                    Filled volume
+                  </th>
+                  <th scope="col" className="num">
+                    Fees
+                  </th>
+                  <th scope="col" className="num" title="Notional-weighted slippage vs Gateway reference or fresh public benchmark; limit orders excluded">
+                    Avg slippage
+                  </th>
+                  <th scope="col" className="num">
+                    Not filled
+                  </th>
                   <th scope="col">Last order</th>
                   <th scope="col">
                     <span style={{ position: "absolute", left: -9999 }}>Statement</span>
@@ -59,8 +74,9 @@ export default async function ClientsPage({ searchParams }: { searchParams: Prom
                       </Link>
                     </td>
                     <td className="mono">{shortId(r.user.user_id)}</td>
-                    <td>{fmtTime(r.user.created_at).slice(0, 11)}</td>
+                    <td>{fmtDate(r.user.created_at)}</td>
                     <td className="num">{r.summary.orders}</td>
+                    <td className="num">{r.summary.filled}</td>
                     <td className="num">{fmtUsd(r.summary.notional)}</td>
                     <td className="num">{fmtUsd(r.summary.fees, 4)}</td>
                     <td className="num">{fmtBps(r.summary.avgSlippageBps)}</td>

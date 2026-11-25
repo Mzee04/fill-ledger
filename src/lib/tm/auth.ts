@@ -31,8 +31,33 @@ interface Cached {
 }
 let cached: Cached | null = null;
 
+/**
+ * Expiry of an organization token. The docs type OrganizationTokenResponse.expires_in as a date-time
+ * string (observed: "2026-11-25T15:01:09Z"). Personal-key responses use integer seconds instead, so a
+ * number, or a string of digits, is read as seconds from now. Anything unreadable falls back to 55 minutes.
+ */
+export function tokenExpiry(expiresIn: unknown, now = Date.now()): number {
+  const fallback = now + 55 * 60_000;
+  if (typeof expiresIn === "number") return Number.isFinite(expiresIn) && expiresIn > 0 ? now + expiresIn * 1000 : fallback;
+  if (typeof expiresIn !== "string" || !expiresIn.trim()) return fallback;
+  const s = expiresIn.trim();
+  if (/^\d+(\.\d+)?$/.test(s)) return now + Number(s) * 1000;
+  const t = Date.parse(s);
+  return Number.isFinite(t) && t > now ? t : fallback;
+}
+
+let inflight: Promise<Cached> | null = null;
+
+/** Returns a cached organization token, minting at most one at a time (concurrent callers share it). */
 export async function getOrgToken(fetchImpl: typeof fetch = fetch): Promise<Cached> {
   if (cached && cached.expiresAt - Date.now() > 5 * 60_000) return cached;
+  inflight ??= mint(fetchImpl).finally(() => {
+    inflight = null;
+  });
+  return inflight;
+}
+
+async function mint(fetchImpl: typeof fetch): Promise<Cached> {
   const key = loadApiKey();
   if (!key) throw new Error("No organization API key configured (see .env.example)");
   const timestamp = Math.floor(Date.now() / 1000);
@@ -43,16 +68,17 @@ export async function getOrgToken(fetchImpl: typeof fetch = fetch): Promise<Cach
     cache: "no-store",
   });
   if (!res.ok) throw new Error(`Token request failed: ${res.status} ${redact(await res.text()).slice(0, 300)}`);
-  const body = (await res.json()) as { access_token: string; expires_in?: string };
-  const expiresAt = body.expires_in ? Date.parse(body.expires_in) : Date.now() + 55 * 60_000;
-  cached = {
-    token: body.access_token,
-    organizationId: organizationIdFromToken(body.access_token),
-    expiresAt: Number.isFinite(expiresAt) ? expiresAt : Date.now() + 55 * 60_000,
-  };
+  const body = (await res.json()) as { access_token: string; expires_in?: unknown };
+  cached = { token: body.access_token, organizationId: organizationIdFromToken(body.access_token), expiresAt: tokenExpiry(body.expires_in) };
   return cached;
+}
+
+/** Drops the cached token, e.g. after Gateway answers 401. */
+export function invalidateOrgToken() {
+  cached = null;
 }
 
 export function resetTokenCacheForTests() {
   cached = null;
+  inflight = null;
 }

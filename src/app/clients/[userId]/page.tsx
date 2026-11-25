@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { clientStatement, parseRange } from "@/lib/ledger";
+import { clientStatement, parseRange, safeParam } from "@/lib/ledger";
 import { effectiveMode } from "@/lib/data/source";
 import { Statement } from "@/components/Statement";
 import { PrintButton } from "@/components/PrintButton";
@@ -14,7 +14,8 @@ export const metadata: Metadata = { title: "Client statement" };
 export default async function ClientPage({ params, searchParams }: { params: Promise<{ userId: string }>; searchParams: Promise<{ from?: string; to?: string }> }) {
   const { userId } = await params;
   const range = parseRange(await searchParams);
-  const data = await clientStatement(decodeURIComponent(userId), range);
+  const key = safeParam(userId);
+  const data = key ? await clientStatement(key, range) : null;
   if (!data) notFound();
   const mode = effectiveMode();
   const qs = new URLSearchParams();
@@ -49,7 +50,7 @@ export default async function ClientPage({ params, searchParams }: { params: Pro
           {share ? <CopyLink path={share} label="Copy 7-day share link" /> : <span className="note">Set STATEMENT_LINK_SECRET to share</span>}
         </div>
       </div>
-      <Statement user={data.user} audits={data.audits} summary={data.summary} range={range} mode={mode} generatedAt={nowIso()} linkOrders />
+      <Statement user={data.user} audits={data.audits} summary={data.summary} range={range} mode={mode} generatedAt={nowIso()} linkOrders complete={data.complete} />
     </>
   );
 }

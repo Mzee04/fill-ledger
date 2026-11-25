@@ -6,6 +6,7 @@ import { dataMode, hasApiKey, type DataMode } from "../tm/config";
 import * as gw from "../tm/client";
 import type { OrganizationTransaction, OrganizationTransactionStats, OrganizationUser, StatsWindow } from "../tm/types";
 import { computeStats } from "./stats";
+import type { Paged } from "../paginate";
 
 export interface Provenance {
   mode: DataMode;
@@ -53,16 +54,42 @@ export async function provenance(): Promise<Provenance> {
   return { mode, label: b.meta.label ?? "Sample data — not real activity." };
 }
 
-export async function getUsers(): Promise<OrganizationUser[]> {
+/** Users the organization serves. complete=false when Gateway pagination hit the safety cap. */
+export async function getUsers(): Promise<Paged<OrganizationUser>> {
   const mode = effectiveMode();
   if (mode === "live") return gw.listOrgUsers();
-  return (await loadBundle(mode)).users;
+  return { rows: (await loadBundle(mode)).users, complete: true };
 }
 
-export async function getTransactions(userId?: string): Promise<OrganizationTransaction[]> {
+const isOrder = (r: OrganizationTransaction) => (r.type ?? "order") === "order";
+
+export async function getTransactions(userId?: string): Promise<Paged<OrganizationTransaction>> {
   const mode = effectiveMode();
-  const rows = mode === "live" ? await gw.listOrgTransactions({ userId }) : (await loadBundle(mode)).transactions;
-  return rows.filter((r) => (r.type ?? "order") === "order" && (!userId || r.user_id === userId));
+  const page = mode === "live" ? await gw.listOrgTransactions({ userId }) : { rows: (await loadBundle(mode)).transactions, complete: true };
+  return { rows: page.rows.filter((r) => isOrder(r) && (!userId || r.user_id === userId)), complete: page.complete };
+}
+
+/** One order by id. Live mode asks Gateway for just that row (the documented `id` filter) instead of listing everything. */
+export async function getTransactionById(id: string): Promise<OrganizationTransaction | null> {
+  const mode = effectiveMode();
+  const rows = mode === "live" ? (await gw.listOrgTransactions({ id, maxPages: 1 })).rows : (await loadBundle(mode)).transactions;
+  return rows.find((r) => isOrder(r) && (r.order?.order_id ?? r.id) === id) ?? null;
+}
+
+/**
+ * The moment the stats windows end. Live: now. Recorded: when the file was captured (its stats were read
+ * then). Sample: just after the newest sample row, matching the computed sample stats.
+ */
+export async function windowAnchor(): Promise<Date> {
+  const mode = effectiveMode();
+  if (mode === "live") return new Date();
+  const b = await loadBundle(mode);
+  if (mode === "recorded" && b.meta.recorded_at && Number.isFinite(Date.parse(b.meta.recorded_at))) return new Date(b.meta.recorded_at);
+  return new Date(newestRow(b.transactions) + 60_000);
+}
+
+function newestRow(rows: OrganizationTransaction[]): number {
+  return rows.reduce((m, t) => Math.max(m, Date.parse(t.created_at ?? "") || 0), 0);
 }
 
 export async function getStats(window: StatsWindow): Promise<{ stats: OrganizationTransactionStats; source: "gateway" | "computed" }> {
@@ -73,6 +100,5 @@ export async function getStats(window: StatsWindow): Promise<{ stats: Organizati
   if (recorded) return { stats: recorded, source: "gateway" };
   // Sample bundles have no stats response. Compute the same shape from the fixture rows, anchored
   // to the newest row so the sample charts are not empty as the calendar moves on.
-  const newest = b.transactions.reduce((m, t) => Math.max(m, Date.parse(t.created_at ?? "") || 0), 0);
-  return { stats: computeStats(b.transactions, window, new Date(newest + 60_000)), source: "computed" };
+  return { stats: computeStats(b.transactions, window, new Date(newestRow(b.transactions) + 60_000)), source: "computed" };
 }

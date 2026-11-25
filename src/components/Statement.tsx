@@ -4,6 +4,8 @@ import type { DataMode } from "@/lib/tm/config";
 import { fmtBps, fmtTime, fmtUsd } from "@/lib/format";
 import { OrdersTable } from "./OrdersTable";
 import { InferredPill } from "./Pills";
+import { Incomplete } from "./Incomplete";
+import { reportTimeZone, tzLabel, utcOffsetLabel } from "@/lib/tz";
 
 export function Statement({
   user,
@@ -13,6 +15,7 @@ export function Statement({
   mode,
   generatedAt,
   linkOrders,
+  complete = true,
 }: {
   user: OrganizationUser;
   audits: OrderAudit[];
@@ -21,13 +24,19 @@ export function Statement({
   mode: DataMode;
   generatedAt: string;
   linkOrders: boolean;
+  complete?: boolean;
 }) {
+  const tz = reportTimeZone();
   const failed = audits.filter((a) => a.failure);
   const period = range.from || range.to ? `${range.from ?? "start"} to ${range.to ?? "today"}` : "All activity";
   return (
     <article className="statement" aria-labelledby="stmt-title">
       {mode === "sample" ? <div className="watermark">SAMPLE STATEMENT — illustrative data, not a record of real trades.</div> : null}
-      {mode === "recorded" ? <div className="watermark" style={{ borderColor: "#7d9be0", background: "var(--info-soft)", color: "#1d3a75" }}>Built from recorded Gateway responses of a test organization.</div> : null}
+      {mode === "recorded" ? (
+        <div className="watermark" style={{ borderColor: "#7d9be0", background: "var(--info-soft)", color: "#1d3a75" }}>
+          Built from recorded Gateway responses of a test organization.
+        </div>
+      ) : null}
       <header className="statement-head">
         <div>
           <div className="brand-print">
@@ -46,13 +55,14 @@ export function Statement({
         </div>
       </header>
 
+      <Incomplete complete={complete} />
       <div className="stmt-kpis">
         <div>
           <div className="label">Orders</div>
           <div className="value">{summary.orders}</div>
         </div>
         <div>
-          <div className="label">Filled notional</div>
+          <div className="label">Filled volume</div>
           <div className="value">{fmtUsd(summary.notional)}</div>
         </div>
         <div>
@@ -60,8 +70,16 @@ export function Statement({
           <div className="value">{fmtUsd(summary.fees, 4)}</div>
         </div>
         <div>
-          <div className="label">Avg vs reference</div>
-          <div className="value">{fmtBps(summary.avgSlippageBps)}</div>
+          <div className="label">Price impact</div>
+          <div className="value">{fmtUsd(summary.priceImpactUsd, 4)}</div>
+        </div>
+        <div>
+          <div className="label">Avg vs Gateway ref.</div>
+          <div className="value">{fmtBps(summary.gateway.avgBps)}</div>
+        </div>
+        <div>
+          <div className="label">Avg vs benchmark</div>
+          <div className="value">{fmtBps(summary.benchmark.avgBps)}</div>
         </div>
         <div>
           <div className="label">Better / at / worse</div>
@@ -70,6 +88,15 @@ export function Statement({
           </div>
         </div>
       </div>
+      {summary.limitFills || summary.nonUsd || summary.benchmarkUnavailable ? (
+        <p className="note">
+          {summary.limitFills
+            ? `${summary.limitFills} limit fill${summary.limitFills === 1 ? "" : "s"} shown as price improvement vs the limit and left out of the averages. `
+            : ""}
+          {summary.nonUsd ? `${summary.nonUsd} order${summary.nonUsd === 1 ? "" : "s"} quoted in a non-USD asset, left out of $ totals. ` : ""}
+          {summary.benchmarkUnavailable ? `${summary.benchmarkUnavailable} benchmark lookup${summary.benchmarkUnavailable === 1 ? "" : "s"} failed and read n/a.` : ""}
+        </p>
+      ) : null}
 
       <section className="stmt-section" aria-labelledby="stmt-orders">
         <h2 id="stmt-orders">Orders</h2>
@@ -87,7 +114,7 @@ export function Statement({
             <table>
               <thead>
                 <tr>
-                  <th scope="col">Time (WAT)</th>
+                  <th scope="col">Time ({tzLabel(tz)})</th>
                   <th scope="col">Asset</th>
                   <th scope="col">Status</th>
                   <th scope="col">Reason given by Gateway</th>
@@ -97,7 +124,7 @@ export function Statement({
               <tbody>
                 {failed.map((a) => (
                   <tr key={a.id}>
-                    <td>{fmtTime(a.createdAt).replace(" WAT", "")}</td>
+                    <td>{fmtTime(a.createdAt, { label: false })}</td>
                     <td>{a.symbol}</td>
                     <td>{a.status}</td>
                     <td className="mono">{a.failure?.raw ?? "—"}</td>
@@ -113,7 +140,13 @@ export function Statement({
       <section className="stmt-section note" aria-labelledby="stmt-method">
         <h3 id="stmt-method">Method</h3>
         <p>
-          Reference price: the <span className="mono">price</span> True Markets records on each market order at creation (for limit orders, the limit). When that is null, the benchmark is the public price at order time (not a Gateway reference), used only if it is fresh; otherwise the comparison reads n/a. Fill: <span className="mono">executed_vwap</span> across all fills. Slippage in basis points is positive when the client paid more (buy) or received less (sell) than the reference. Fees are the order&apos;s <span className="mono">fee</span> in its quote asset. Failure categories are inferred from free-text <span className="mono">failure_reason</span>. Times are WAT (UTC+1). Data comes from the True Markets Gateway API; on-chain records can be checked through each order&apos;s explorer link.
+          Reference price: the <span className="mono">price</span> True Markets records on each market order at creation. When that is null, the benchmark is the public price at
+          order time (not a Gateway reference), used only if it is fresh, and its age is shown next to the verdict; otherwise the comparison reads n/a. Limit orders are compared
+          with their own limit (price improvement) and left out of the averages. Fill: <span className="mono">executed_vwap</span> across all fills. Slippage in basis points is
+          positive when the client paid more (buy) or received less (sell) than the compared price; price impact is (VWAP − compared price) × quantity, with the same sign. Fees are
+          the order&apos;s <span className="mono">fee</span> in its quote asset; $ totals include USD-stablecoin quotes only. Failure categories are inferred from free-text{" "}
+          <span className="mono">failure_reason</span>. Times are {tzLabel(tz)} ({utcOffsetLabel(tz)}). Data comes from the True Markets Gateway API; on-chain records can be
+          checked through each order&apos;s explorer link.
         </p>
       </section>
     </article>

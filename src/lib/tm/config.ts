@@ -15,9 +15,14 @@ export function dataMode(): DataMode {
   return m === "live" || m === "recorded" ? m : "sample";
 }
 
+/**
+ * How old a public benchmark may be at order time and still be compared (STALE_AFTER_SECONDS, default 120).
+ * Kept short because the "at reference" band is only ±5 bps, which a stock token can move in a few minutes.
+ */
+export const DEFAULT_STALE_AFTER_SECONDS = 120;
 export function staleAfterSeconds(): number {
-  const n = Number(process.env.STALE_AFTER_SECONDS ?? 900);
-  return Number.isFinite(n) && n > 0 ? n : 900;
+  const n = Number(process.env.STALE_AFTER_SECONDS ?? DEFAULT_STALE_AFTER_SECONDS);
+  return Number.isFinite(n) && n > 0 ? n : DEFAULT_STALE_AFTER_SECONDS;
 }
 
 /** Loads the organization API key. Never logs or returns it to a client. */

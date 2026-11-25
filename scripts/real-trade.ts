@@ -80,10 +80,29 @@ function walletFor(user: { wallets: { address: string; chain_family: string }[] 
 }
 
 async function usdcAvailable(userId: string, chain: string) {
-  const { data } = await get("/v1/gateway/balances", { "TM-On-Behalf-Of": userId });
-  const b = data.find((x: { symbol: string; chain: string }) => x.symbol === "USDC" && x.chain === chain);
-  return Number(b?.available ?? 0);
+  return (await usdcByChain(userId)).get(chain) ?? 0;
 }
+
+/** Available USDC per chain for one user, from GET /v1/gateway/balances. */
+async function usdcByChain(userId: string): Promise<Map<string, number>> {
+  const { data } = await get("/v1/gateway/balances", { "TM-On-Behalf-Of": userId });
+  const out = new Map<string, number>();
+  for (const x of data as { symbol: string; chain?: string; available?: string }[]) {
+    if (x.symbol !== "USDC") continue;
+    out.set(x.chain ?? "cefi", (out.get(x.chain ?? "cefi") ?? 0) + Number(x.available ?? 0));
+  }
+  return out;
+}
+
+/** Available balance of one token for a user (for the sell check). */
+async function tokenAvailable(userId: string, symbol: string, chain: string | null): Promise<number> {
+  const { data } = await get("/v1/gateway/balances", { "TM-On-Behalf-Of": userId });
+  return (data as { symbol: string; chain?: string; available?: string }[])
+    .filter((x) => x.symbol === symbol && (!chain || x.chain === chain))
+    .reduce((s, x) => s + Number(x.available ?? 0), 0);
+}
+
+const MAX_USDC = 10;
 
 async function setup() {
   const ref = arg("ref", "demo-client-1")!;
@@ -102,7 +121,9 @@ async function setup() {
 async function confirm(summary: string): Promise<boolean> {
   console.log(summary);
   let answer = arg("confirm");
-  if (answer === undefined) {
+  if (answer !== undefined) {
+    console.log("⚠ --confirm was passed on the command line: no interactive prompt. This WILL move real money.");
+  } else {
     const rl = createInterface({ input: process.stdin, output: process.stdout });
     answer = await rl.question(`Type "${PHRASE}" to continue: `);
     rl.close();
@@ -167,28 +188,58 @@ async function quote() {
 async function trade(side: "buy" | "sell") {
   const qty = side === "buy" ? arg("usdc", "2")! : arg("qty");
   if (!qty || !(Number(qty) > 0)) throw new Error(side === "buy" ? "--usdc must be positive" : "--qty (base quantity to sell) is required");
-  if (side === "buy" && Number(qty) > 10) throw new Error("--usdc must be at most 10 for this test script");
+  if (side === "buy" && Number(qty) > MAX_USDC) throw new Error(`--usdc must be at most ${MAX_USDC} for this test script`);
   const venue = arg("venue");
   const sellBack = process.argv.includes("--sell-back");
   const wait = process.argv.includes("--wait");
 
   const { ref, user, forUser, stamp } = await session();
   const asset = await findListing();
+  const extra: Record<string, string> = venue ? { venue } : {};
+
+  // Sell cap: price the sell with the non-binding quote first and refuse anything worth more than MAX_USDC,
+  // and refuse to sell more than the user holds.
+  if (side === "sell") {
+    const held = await tokenAvailable(user.user_id, asset.symbol, asset.chain);
+    if (held < Number(qty)) throw new Error(`Only ${held} ${asset.symbol} available${asset.chain ? ` on ${asset.chain}` : ""}; asked to sell ${qty}.`);
+    const q = await post("/v1/gateway/quotes", { asset_id: asset.id, qty, qty_unit: "base", side: "sell" }, forUser);
+    const worth = Number(q.notional ?? NaN);
+    if (!Number.isFinite(worth)) throw new Error("Could not price the sell with POST /v1/gateway/quotes; stopping.");
+    if (worth > MAX_USDC) throw new Error(`This sell is worth about ${worth} USDC, over the ${MAX_USDC} USDC cap of this test script.`);
+    console.log(`✓ priced    sell ${qty} ${asset.symbol} ≈ ${worth} USDC (non-binding quote)`);
+  }
+
   const what = side === "buy" ? `a market buy of ${qty} USDC of ${asset.symbol}` : `a market sell of ${qty} ${asset.symbol}`;
   if (!(await confirm(`This places a REAL ${what}${venue ? ` (venue ${venue})` : ""} for "${ref}"${sellBack ? ", then sells it back" : ""}.`))) return;
 
   if (side === "buy") {
-    const chain = asset.chain ?? arg("chain", "solana")!;
-    const address = walletFor(user, chain === "solana" ? "solana" : "evm");
-    let have = await usdcAvailable(user.user_id, "solana");
-    if (have < Number(qty)) {
-      if (!wait) throw new Error(`Only ${have} USDC available on solana at ${address}; need ${qty}. Fund it or add --wait.`);
-      while (have < Number(qty)) {
+    // Check the asset's own chain first. Gateway's smart routing can also fund a buy from USDC on another
+    // chain (our NVDAC buy on Base was paid from Solana USDC), so a shortfall there falls back to the total,
+    // and the script says which it relied on. For an explicit --venue defi the asset's chain must hold it.
+    const need = Number(qty);
+    const chain = asset.chain;
+    const check = async () => {
+      const by = await usdcByChain(user.user_id);
+      const onChain = chain ? (by.get(chain) ?? 0) : 0;
+      const total = [...by.values()].reduce((a, b) => a + b, 0);
+      return { by, onChain, total };
+    };
+    let c = await check();
+    const enough = () => (chain && c.onChain >= need) || (venue !== "defi" && c.total >= need);
+    if (!enough()) {
+      const where = [...c.by.entries()].map(([k, v]) => `${v} on ${k}`).join(", ") || "none";
+      const address = walletFor(user, chain === "solana" || !chain ? "solana" : "evm");
+      if (!wait) throw new Error(`Need ${need} USDC${chain ? ` (asset is on ${chain})` : ""}; available: ${where}. Fund ${address} or add --wait.`);
+      while (!enough()) {
         await sleep(10_000);
-        have = await usdcAvailable(user.user_id, "solana");
+        c = await check();
       }
     }
-    console.log(`✓ funded    ${have} USDC available on solana`);
+    console.log(
+      chain && c.onChain >= need
+        ? `✓ funded    ${c.onChain} USDC available on ${chain}`
+        : `✓ funded    ${c.total} USDC across chains (${chain ?? "CeFi"} alone has ${c.onChain}); Gateway routing will have to bridge`,
+    );
   }
 
   const placeAndExecute = async (body: Record<string, string>) => {
@@ -204,7 +255,11 @@ async function trade(side: "buy" | "sell") {
         } catch (err) {
           const code = err instanceof ApiError ? (err.body as { code?: string })?.code : undefined;
           if (code === "quote_stale" && attempt < 3) {
-            console.log("… quote went stale, placing again");
+            // The order above stays "initialized" and is simply abandoned. That is safe: the docs say nothing
+            // moves until execute, an order that was never executed does not appear in the order list, and
+            // POST /orders/{id}/cancel only accepts resting limit / TP-SL orders (others get 422 order_not_open),
+            // so there is nothing to cancel.
+            console.log(`… quote went stale; order ${order.order_id} was never executed (no funds moved). Placing again.`);
             continue;
           }
           throw err;
@@ -222,7 +277,6 @@ async function trade(side: "buy" | "sell") {
     }
   };
 
-  const extra: Record<string, string> = venue ? { venue } : {};
   if (side === "sell") {
     await placeAndExecute({ asset_id: asset.id, qty, qty_unit: "base", side: "sell", type: "market", ...extra });
   } else {

@@ -63,7 +63,7 @@ function describeRecorded(rows: OrganizationTransaction[], users: number): strin
 
 export default async function VerifyPage() {
   const mode = effectiveMode();
-  const recordedNote = mode === "recorded" ? describeRecorded(await getTransactions(), (await getUsers()).length) : null;
+  const recordedNote = mode === "recorded" ? describeRecorded((await getTransactions()).rows, (await getUsers()).rows.length) : null;
   const staleLabel = ageLabel(staleAfterSeconds());
   return (
     <>
@@ -71,7 +71,7 @@ export default async function VerifyPage() {
         <div>
           <h1>How Fill Ledger uses Gateway</h1>
           <p className="sub">
-            A console for fintechs that offer trading through True Markets Gateway: client statements and a best-execution audit, built from the organization&apos;s own data.
+            A console for fintechs that offer trading through True Markets Gateway: client statements and a slippage / execution audit, built from the organization&apos;s own data.
           </p>
         </div>
       </div>
@@ -159,7 +159,16 @@ export default async function VerifyPage() {
           <li>
             <strong>Otherwise: n/a.</strong> A stale benchmark is shown struck through with its age and is never compared. Fill Ledger never invents a price.
           </li>
+          <li>
+            <strong>Limit orders</strong> are compared with their own limit and labeled “vs limit (price improvement)”. That is not execution quality, so they are left out of every
+            average and of the better / at / worse counts.
+          </li>
         </ol>
+        <p className="note" style={{ marginTop: 10 }}>
+          Candidly: all four real orders in the recorded demo came back from Gateway with <span className="mono">price: null</span>, so none has a Gateway reference. The NVDAC
+          orders are measured against the public benchmark; the NVDAX orders read n/a because that feed was stale. This is a slippage and execution audit against the price data the
+          API exposes, not a regulatory best-execution analysis.
+        </p>
       </section>
 
       <section className="card" style={{ marginTop: 16 }} aria-labelledby="judge-h">

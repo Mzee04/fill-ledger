@@ -1,13 +1,15 @@
 export type Freshness = "fresh" | "stale" | "missing";
 
 /**
- * A price point is "fresh" only if the last known price is within `staleAfterSeconds` of the
- * moment asked for. The history/point endpoint returns "the most recent price at or before" the
- * requested time, so an old point means that issuer's feed had no newer price.
+ * A price point is "fresh" only if it is at or before the moment asked for and no more than
+ * `staleAfterSeconds` older. The history/point endpoint documents "the most recent price at or before"
+ * the requested time; a point dated after it is not trusted and counts as missing.
  */
 export function freshness(requestedUnix: number, pointUnix: number | null | undefined, staleAfterSeconds: number): Freshness {
-  if (pointUnix === null || pointUnix === undefined || !Number.isFinite(pointUnix)) return "missing";
-  return requestedUnix - pointUnix > staleAfterSeconds ? "stale" : "fresh";
+  if (pointUnix === null || pointUnix === undefined || !Number.isFinite(pointUnix) || !Number.isFinite(requestedUnix)) return "missing";
+  const age = requestedUnix - pointUnix;
+  if (age < 0) return "missing";
+  return age > staleAfterSeconds ? "stale" : "fresh";
 }
 
 export function ageLabel(seconds: number): string {

@@ -1,4 +1,4 @@
-import type { AuditVerdict } from "@/lib/audit";
+import type { AuditVerdict, CompareSource } from "@/lib/audit";
 import type { Freshness } from "@/lib/staleness";
 
 const VERDICT: Record<AuditVerdict, { cls: string; text: string; short: string }> = {
@@ -9,13 +9,26 @@ const VERDICT: Record<AuditVerdict, { cls: string; text: string; short: string }
   "no-reference": { cls: "warn", text: "No comparable price", short: "No price" },
 };
 
-/** `benchmark` swaps "reference" for "benchmark" so a public benchmark is never presented as Gateway's reference. */
-export function VerdictPill({ v, benchmark = false, compact = false }: { v: AuditVerdict; benchmark?: boolean; compact?: boolean }) {
+/**
+ * `source` names what the fill was compared with, so a public benchmark is never presented as Gateway's
+ * reference, and a limit order reads as price improvement against its own limit rather than execution quality.
+ * `age` is the benchmark's age at order time, shown next to every benchmark-based verdict.
+ */
+export function VerdictPill({ v, source = null, age, compact = false }: { v: AuditVerdict; source?: CompareSource | null; age?: string | null; compact?: boolean }) {
   const x = VERDICT[v];
-  const full = benchmark ? x.text.replace("reference", "benchmark") : x.text;
+  if (source === "limit" && v !== "unfilled") {
+    const dir = v === "better" ? "better than limit" : v === "worse" ? "worse than limit" : "at limit";
+    return (
+      <span className="pill outline neutral" title={`Limit order: ${dir}. Price improvement against the client's own limit, not execution quality; left out of averages.`}>
+        {compact ? "vs limit" : `vs limit (price improvement): ${dir}`}
+      </span>
+    );
+  }
+  const benchmark = source === "benchmark";
+  const full = benchmark ? `${x.text.replace("reference", "benchmark")}${age ? ` · price ${age} before order` : ""}` : x.text;
   return (
     <span className={`pill ${x.cls}`} title={full}>
-      {compact ? x.short : full}
+      {compact ? (benchmark ? `${x.short.replace("ref.", "bench.")}${age ? ` · ${age}` : ""}` : x.short) : full}
     </span>
   );
 }
@@ -26,9 +39,9 @@ export function StatusPill({ s }: { s: string }) {
 }
 
 export function FreshnessPill({ f, age }: { f: Freshness; age?: string }) {
-  if (f === "fresh") return <span className="pill good">Fresh at order time</span>;
+  if (f === "fresh") return <span className="pill good">Fresh at order time{age ? ` · price ${age} before order` : ""}</span>;
   if (f === "stale") return <span className="pill warn">Stale{age ? ` · last price ${age} earlier` : ""}</span>;
-  return <span className="pill neutral">No price</span>;
+  return <span className="pill neutral">No usable price</span>;
 }
 
 export function InferredPill() {

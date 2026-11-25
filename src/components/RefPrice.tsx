@@ -4,11 +4,14 @@ import { ageLabel } from "@/lib/staleness";
 
 /** Table cell content for the price an order is compared against. Never shows a number Gateway or the public endpoint did not return. */
 export function RefPrice({ a }: { a: OrderAudit }) {
-  if (a.compareSource === "gateway") {
+  if (a.compareSource === "gateway") return <>{fmtPrice(a.comparePrice)}</>;
+  if (a.compareSource === "limit") {
     return (
       <>
         {fmtPrice(a.comparePrice)}
-        {a.referenceKind === "limit" ? <div className="note">limit</div> : null}
+        <div className="note" title="Limit price: the figure is price improvement against the client's own limit, not execution quality">
+          limit
+        </div>
       </>
     );
   }

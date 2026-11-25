@@ -2,7 +2,7 @@
   "name": "fill-ledger",
   "version": "0.1.0",
   "private": true,
-  "description": "Client statements and best-execution audits for fintechs on True Markets Gateway",
+  "description": "Client statements and execution (slippage) audits for fintechs on True Markets Gateway",
   "scripts": {
     "dev": "next dev -p 3000",
     "build": "next build",

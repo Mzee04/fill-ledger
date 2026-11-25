@@ -5,7 +5,9 @@ import { orderById } from "@/lib/ledger";
 import { Suspense } from "react";
 import { IssuerComparison, IssuerComparisonLoading } from "@/components/IssuerComparison";
 import { effectiveMode } from "@/lib/data/source";
-import { fmtBps, fmtNum, fmtPrice, fmtTime, fmtUsd, shortId } from "@/lib/format";
+import { fmtBps, fmtNum, fmtPrice, fmtQuote, fmtTime, shortId } from "@/lib/format";
+import { benchmarkAge } from "@/lib/view";
+import { safeParam } from "@/lib/ledger";
 import { InferredPill, StatusPill, VerdictPill } from "@/components/Pills";
 import { WITHIN_BAND_BPS, type OrderAudit } from "@/lib/audit";
 import { FreshnessPill } from "@/components/Pills";
@@ -31,15 +33,21 @@ function BenchmarkBox({ a }: { a: OrderAudit }) {
         <dd>
           {b.freshness === "fresh"
             ? "Yes"
-            : b.lookup === "unavailable"
-              ? "No: the price endpoint timed out or errored"
-              : b.price === null
-                ? "No: the endpoint has no price for this asset at that time"
-                : "No: the last price is older than the staleness threshold, so it is not a fair comparison"}
+            : b.ageSeconds !== null && b.ageSeconds < 0
+              ? "No: the returned price is dated after the order, so it is not trusted"
+              : b.lookup === "unavailable"
+                ? "No: the price endpoint timed out or errored"
+                : b.price === null
+                  ? "No: the endpoint has no price for this asset at that time"
+                  : "No: the last price is older than the staleness threshold, so it is not a fair comparison"}
         </dd>
       </dl>
     </div>
   );
+}
+
+function against(a: OrderAudit): string {
+  return a.compareSource === "benchmark" ? "benchmark price" : a.compareSource === "limit" ? "limit price" : "reference price";
 }
 
 export const dynamic = "force-dynamic";
@@ -47,7 +55,8 @@ export const metadata: Metadata = { title: "Order audit" };
 
 export default async function OrderPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const found = await orderById(decodeURIComponent(id));
+  const key = safeParam(id);
+  const found = key ? await orderById(key) : null;
   if (!found) notFound();
   const { row, audit: a } = found;
   const sample = effectiveMode() === "sample";
@@ -69,13 +78,13 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
         </div>
         <div className="actions">
           <StatusPill s={a.status} />
-          {a.failure ? null : <VerdictPill v={a.verdict} benchmark={a.compareSource === "benchmark"} />}
+          {a.failure ? null : <VerdictPill v={a.verdict} source={a.compareSource} age={benchmarkAge(a)} />}
         </div>
       </div>
 
       <div className="grid two">
         <section className="card" aria-labelledby="ex-h">
-          <h2 id="ex-h">Best-execution check</h2>
+          <h2 id="ex-h">Execution check</h2>
           <div className="grid kpis" style={{ marginBottom: 16 }}>
             <div>
               <div className="note">{a.referenceKind === "limit" ? "Limit price" : "Gateway reference price"}</div>
@@ -87,7 +96,9 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
               <div className="bignum">{a.verdict === "unfilled" ? "—" : fmtPrice(a.executedVwap)}</div>
             </div>
             <div>
-              <div className="note">Versus {a.compareSource === "benchmark" ? "benchmark" : a.referenceKind === "limit" ? "limit" : "reference"}</div>
+              <div className="note">
+                {a.compareSource === "benchmark" ? "Versus benchmark" : a.compareSource === "limit" ? "Versus limit (price improvement)" : "Versus reference"}
+              </div>
               <div
                 className="bignum"
                 style={{
@@ -116,7 +127,7 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
             <dt>Executed quantity</dt>
             <dd>{fmtNum(a.executedQty, 8)}</dd>
             <dt>Notional</dt>
-            <dd>{fmtUsd(a.notional)}</dd>
+            <dd>{fmtQuote(a.notional, a.quoteAsset)}</dd>
             <dt>Fee</dt>
             <dd>
               {a.fee !== null ? `${fmtNum(a.fee, 6)} ${a.quoteAsset ?? ""}` : "—"}
@@ -141,8 +152,9 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
           <p className="note" style={{ marginTop: 14 }}>
             How this is worked out: Gateway records <span className="mono">price</span> as the reference price at creation for market orders (the limit price for limit orders) and{" "}
             <span className="mono">executed_vwap</span> across all fills. Slippage = (VWAP − reference) ÷ reference × 10,000, sign-flipped for sells so that positive always means
-            worse for the client. ±{WITHIN_BAND_BPS} bps counts as “at reference”. When Gateway&apos;s <span className="mono">price</span> is null (the docs: “Null when no price
-            was recorded”), a fresh public benchmark is used instead and labeled as such; a stale one is shown but never compared.
+            worse for the client. ±{WITHIN_BAND_BPS} bps counts as “at reference”. Limit orders are compared with their own limit (price improvement) and kept out of averages. When
+            Gateway&apos;s <span className="mono">price</span> is null (the docs: “Null when no price was recorded”), a fresh public benchmark is used instead and labeled as such;
+            a stale one is shown but never compared.
           </p>
         </section>
 
@@ -170,32 +182,32 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
             <>
               <h2 id="fail-h">Result</h2>
               <p>
-                <VerdictPill v={a.verdict} benchmark={a.compareSource === "benchmark"} />
+                <VerdictPill v={a.verdict} source={a.compareSource} age={benchmarkAge(a)} />
               </p>
               {a.status === "canceled" ? (
                 <p>Canceled before it filled.</p>
-              ) : a.slippageBps !== null && a.notional ? (
+              ) : a.slippageBps !== null && a.priceImpact !== null ? (
                 <>
                   <p style={{ fontSize: 15 }}>
                     {Math.abs(a.slippageBps) <= WITHIN_BAND_BPS
-                      ? "Filled at the reference price, within the ±" + WITHIN_BAND_BPS + " bps band."
-                      : a.slippageBps > 0
-                        ? `The client ${a.side === "sell" ? "received" : "paid"} ${fmtUsd(Math.abs((a.slippageBps / 10_000) * a.notional), 4)} ${a.side === "sell" ? "less" : "more"} than at the ${a.compareSource === "benchmark" ? "benchmark" : "reference"} price.`
-                        : `The client ${a.side === "sell" ? "received" : "paid"} ${fmtUsd(Math.abs((a.slippageBps / 10_000) * a.notional), 4)} ${a.side === "sell" ? "more" : "less"} than at the ${a.compareSource === "benchmark" ? "benchmark" : "reference"} price.`}
+                      ? `Filled at the ${against(a)}, within the ±${WITHIN_BAND_BPS} bps band.`
+                      : `The client ${a.side === "sell" ? "received" : "paid"} ${fmtQuote(Math.abs(a.priceImpact), a.quoteAsset, 4)} ${a.priceImpact > 0 === (a.side === "sell") ? "less" : "more"} than at the ${against(a)}.`}
                   </p>
                   <dl className="facts">
-                    <dt>Price impact</dt>
-                    <dd>{fmtUsd((a.slippageBps / 10_000) * a.notional, 4)}</dd>
+                    <dt>{a.compareSource === "limit" ? "Price improvement" : "Price impact"}</dt>
+                    <dd>{fmtQuote(a.priceImpact, a.quoteAsset, 4)}</dd>
                     <dt>Fee</dt>
-                    <dd>{a.fee !== null ? fmtUsd(a.fee, 4) : "—"}</dd>
+                    <dd>{a.fee !== null ? fmtQuote(a.fee, a.quoteAsset, 4) : "—"}</dd>
                     <dt>All-in cost</dt>
                     <dd>
-                      <strong>{fmtUsd((a.slippageBps / 10_000) * a.notional + (a.fee ?? 0), 4)}</strong>
+                      <strong>{fmtQuote(a.priceImpact + (a.fee ?? 0), a.quoteAsset, 4)}</strong>
                       <div className="note">{fmtBps(a.slippageBps + (a.feeBps ?? 0))} of notional</div>
                     </dd>
                   </dl>
                   <p className="note" style={{ marginTop: 10 }}>
-                    Price impact = slippage × notional. A negative number is a saving for the client. Fee assumes the quote asset is a USD stablecoin.
+                    Price impact = (VWAP − {a.compareSource === "limit" ? "limit" : a.compareSource === "benchmark" ? "benchmark" : "reference"}) × executed quantity, sign-flipped
+                    for sells. Positive costs the client, negative is a saving. Amounts are in the order&apos;s quote asset ({a.quoteAsset ?? "unknown"}).
+                    {a.compareSource === "limit" ? " This is a limit order, so it shows improvement against the client's own limit and is left out of averages." : ""}
                   </p>
                 </>
               ) : (
@@ -207,11 +219,11 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
                   <dl className="facts">
                     <dt>What is known</dt>
                     <dd>
-                      {fmtNum(a.executedQty, 8)} {a.symbol} for {fmtUsd(a.notional, 2)} at {fmtPrice(a.executedVwap)}
+                      {fmtNum(a.executedQty, 8)} {a.symbol} for {fmtQuote(a.notional, a.quoteAsset, 2)} at {fmtPrice(a.executedVwap)}
                     </dd>
                     <dt>Fee</dt>
                     <dd>
-                      {a.fee !== null ? fmtUsd(a.fee, 4) : "—"}
+                      {a.fee !== null ? fmtQuote(a.fee, a.quoteAsset, 4) : "—"}
                       {a.feeBps !== null ? ` (${a.feeBps.toFixed(1)} bps of notional)` : ""}
                     </dd>
                   </dl>

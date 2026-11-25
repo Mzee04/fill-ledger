@@ -1,6 +1,6 @@
 # Fill Ledger
 
-**Client execution statements and a best-execution audit for fintechs on True Markets Gateway.**
+**Client execution statements and a slippage / execution audit for fintechs on True Markets Gateway.**
 
 Live demo (recorded mode, 4 real orders from our own test organization): https://fill-ledger.onrender.com
 · How it works: https://fill-ledger.onrender.com/verify
@@ -13,7 +13,8 @@ many users has no statement it can hand a client and no audit across all of its 
 
 Fill Ledger is a read-only console that turns those fields into:
 
-- **Organization overview**: volume, orders, fees, active clients and an execution-quality summary.
+- **Organization overview**: volume, orders, fees, active clients and an execution-quality summary,
+  all for the same 24h / 7d / 30d window.
 - **Execution audit**: every order across every client, with slippage against the reference price,
   fee in bps, and a filter for failed or worse-than-reference fills. CSV export.
 - **Order audit page**: the maths shown step by step, the cost in dollars, the raw Gateway row,
@@ -32,10 +33,10 @@ Base URL `https://api.truemarkets.co`. All calls are made on the server.
 
 | Call | Used for | Auth |
 | --- | --- | --- |
-| `POST /v1/auth/api-key/token` | Organization token: ES256 signature of `{key_id}.{timestamp}`, cached until 5 min before `expires_in` | API key |
-| `GET /v1/gateway/organizations/{organization_id}/transactions?type=order` | Every client's orders with the full `order` object (`price`, `executed_vwap`, `fee`, `venue`, `chain`, `explorer_url`, `failure_reason`), paged by `next_cursor` | Organization token |
+| `POST /v1/auth/api-key/token` | Organization token: ES256 signature of `{key_id}.{timestamp}`, cached until 5 min before `expires_in` (a date-time for organization keys; a number is read as seconds). One mint at a time; a 401 drops the token and retries once | API key |
+| `GET /v1/gateway/organizations/{organization_id}/transactions?type=order` | Every client's orders with the full `order` object (`price`, `executed_vwap`, `fee`, `venue`, `chain`, `explorer_url`, `failure_reason`), paged by `next_cursor` until it runs out (safety cap 500 pages; if hit, every page shows a "Partial data" banner and the CSV says PARTIAL). The order page asks for one row with the `id` filter | Organization token |
 | `GET /v1/gateway/organizations/{organization_id}/transactions/stats?window=24h\|7d\|30d` | Overview KPIs and the volume chart | Organization token |
-| `GET /v1/account/organizations/{organization_id}/users` | Client list (`user_id`, `external_ref_id`, wallets) | Organization token |
+| `GET /v1/account/organizations/{organization_id}/users` | Client list (`user_id`, `external_ref_id`, wallets), paged the same way | Organization token |
 | `GET /v1/gateway/assets` | Public catalog, used to find the same stock from other issuers | None |
 | `GET /v1/defi/market/prices/history/point?symbol=&timestamp=` | Last known price per issuer token at the order's time, for the staleness check | None |
 
@@ -46,19 +47,28 @@ for limit orders it is the limit price.
 Slippage (bps) = (`executed_vwap` − `price`) ÷ `price` × 10,000, sign-flipped for sells, so positive
 always means worse for the client. ±5 bps counts as "at reference".
 
-**When Gateway's `price` is null** (documented: "Null when no price was recorded"; all four of our real orders came
-back this way), Fill Ledger looks up a **benchmark: the public price at order time, not a Gateway reference**,
-from `GET /v1/defi/market/prices/history/point?asset_id={economic_asset_id}&timestamp={created_at}`. It is
-used for slippage only if the last price is within `STALE_AFTER_SECONDS` (default 15 min) of the order.
-A stale or missing benchmark is shown (struck through, with its age) and the comparison reads **n/a**.
-The order object has no other reference or quote price field. The CSV carries `compare_source`.
+**When Gateway's `price` is null** (documented: "Null when no price was recorded"), Fill Ledger looks up a
+**benchmark: the public price at order time, not a Gateway reference**, from
+`GET /v1/defi/market/prices/history/point?asset_id={economic_asset_id}&timestamp={created_at}` (documented as
+"the most recent price at or before this moment"). It is used for slippage only if that price is at most
+`STALE_AFTER_SECONDS` (default 120 s) older than the order; the default is short because the "at reference"
+band is only ±5 bps. Its age is shown next to every verdict that rests on it. A stale, future-dated or missing
+benchmark is shown (struck through, with its age) and the comparison reads **n/a**. The order object has no
+other reference or quote price field. The CSV carries `compare_source` and `benchmark_age_seconds`.
 
-**When Gateway's `price` is null** (documented: "Null when no price was recorded"; all four of our real orders came
-back this way), Fill Ledger looks up a **benchmark: the public price at order time, not a Gateway reference**,
-from `GET /v1/defi/market/prices/history/point?asset_id={economic_asset_id}&timestamp={created_at}`. It is
-used for slippage only if the last price is within `STALE_AFTER_SECONDS` (default 15 min) of the order.
-A stale or missing benchmark is shown (struck through, with its age) and the comparison reads **n/a**.
-The order object has no other reference or quote price field. The CSV carries `compare_source`.
+**Be clear about what this measures.** All four of our real orders came back with `price: null`, so none of
+them has a Gateway reference: the two NVDAC orders are measured against the public benchmark, and the two
+NVDAX orders read n/a because that feed was stale. This is a slippage and execution audit against the best
+price data the API exposes. It is not a regulatory best-execution analysis (no venue comparison, no NBBO).
+
+**Limit orders** are compared with their own limit price and labeled "vs limit (price improvement)". That
+says whether the fill beat the client's limit, not how good the execution was, so limit fills are left out
+of every average and of the better / at / worse counts.
+
+**Price impact** in quote-asset units = (`executed_vwap` − compared price) × `executed_qty`, sign-flipped for
+sells (for example, buying 1 at 120 against a reference of 100 costs 20). Dollar totals add only orders quoted
+in a USD stablecoin (USDC, USDT, PYUSD, USD, USDG, USDS, DAI); any other quote asset is shown in its own
+units and left out of $ totals, with a count of how many were left out.
 
 ## Data modes (and the sample-data disclosure)
 
@@ -91,7 +101,8 @@ was fresh (about 20 s), so the NVDAC orders get a full verdict against the bench
 
 1. Open **How it works** (`/verify`): this deployment's mode, every endpoint, and these steps.
 2. Open any order under **Execution audit**. "What Gateway returned for this order" shows the raw row.
-   Recompute the slippage from `price` and `executed_vwap`.
+   Recompute the slippage from `executed_vwap` and `price` (or, when `price` is null, the benchmark price
+   and time shown on the page, which you can fetch yourself with the curl below).
 3. In recorded or live mode, follow the explorer link and compare the filled quantity on chain.
 4. Repeat any cross-issuer price with curl, for example:
    `curl "https://api.truemarkets.co/v1/defi/market/prices/history/point?symbol=TSLAX&timestamp=1795612800"`
@@ -107,6 +118,8 @@ npm run build && npm start
 ```
 
 Node 20.9+ (tested on Node 24). Configuration is only through environment variables; see `.env.example`.
+Times and statement date ranges use `REPORT_TIMEZONE` (default `Africa/Lagos`, shown as WAT); every page
+and CSV names the zone.
 
 ## Real trade and recorded responses (you run these yourself)
 
@@ -143,8 +156,14 @@ bundled with the server output (`outputFileTracingIncludes`). For live mode on a
 - Gateway error bodies are redacted (bearer tokens, JWTs, `private_key`, `signature`, `access_token`)
   before they reach logs or pages.
 - Live and recorded modes sit behind HTTP Basic auth; with no password set they return 503.
+- Basic auth compares SHA-256 digests of the user and password in constant time, answers a malformed header
+  with 401, and returns 429 after 10 failed attempts from one IP in 5 minutes (in memory, per instance).
 - Share links are HMAC-signed with `STATEMENT_LINK_SECRET`, expire after 7 days, and show one client only.
-- CSV cells that start with `= + - @` (other than plain numbers) are escaped against formula injection.
+  To revoke every outstanding link, raise `STATEMENT_LINK_VERSION` (default 1) and redeploy; rotating the
+  secret also works.
+- CSV cells that start with `= + - @` (other than plain numbers) are escaped against formula injection;
+  the `# ...` metadata lines are stripped of line breaks. `?meta=0` on an export gives a plain CSV.
+- Malformed percent-encoding in a URL gives 404, not a server error.
 - `.gitignore` excludes `.env*`, `*.pem`, key and signer files.
 
 ## Known limits

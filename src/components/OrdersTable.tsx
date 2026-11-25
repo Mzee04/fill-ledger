@@ -1,7 +1,9 @@
 import { RefPrice } from "./RefPrice";
 import Link from "next/link";
 import type { OrderAudit } from "@/lib/audit";
-import { fmtBps, fmtNum, fmtPrice, fmtTime, fmtUsd } from "@/lib/format";
+import { fmtBps, fmtNum, fmtPrice, fmtQuote, fmtTime } from "@/lib/format";
+import { benchmarkAge } from "@/lib/view";
+import { tzLabel } from "@/lib/tz";
 import { InferredPill, StatusPill, VerdictPill } from "./Pills";
 
 export function OrdersTable({
@@ -33,7 +35,7 @@ export function OrdersTable({
         <caption style={{ position: "absolute", left: -9999 }}>{caption}</caption>
         <thead>
           <tr>
-            <th scope="col">Time (WAT)</th>
+            <th scope="col">Time ({tzLabel()})</th>
             {showClient ? <th scope="col">Client</th> : null}
             <th scope="col">Asset</th>
             <th scope="col">Side</th>
@@ -60,7 +62,7 @@ export function OrdersTable({
           {audits.map((a) => (
             <tr key={a.id}>
               <td style={{ whiteSpace: "nowrap" }}>
-                {linkOrders ? <Link href={`/orders/${a.id}`}>{fmtTime(a.createdAt).replace(" WAT", "")}</Link> : fmtTime(a.createdAt).replace(" WAT", "")}
+                {linkOrders ? <Link href={`/orders/${a.id}`}>{fmtTime(a.createdAt, { label: false })}</Link> : fmtTime(a.createdAt, { label: false })}
               </td>
               {showClient ? (
                 <td>
@@ -83,16 +85,16 @@ export function OrdersTable({
               </td>
               <td className="num">{a.verdict === "unfilled" ? "—" : fmtPrice(a.executedVwap)}</td>
               <td className="num">
-                {fmtUsd(a.notional)}
+                {fmtQuote(a.notional, a.quoteAsset)}
                 {a.executedQty ? <div className="note">{fmtNum(a.executedQty)}</div> : null}
               </td>
               <td className="num">
-                {a.fee ? fmtUsd(a.fee, 4) : "—"}
+                {a.fee ? fmtQuote(a.fee, a.quoteAsset, 4) : "—"}
                 {a.feeBps !== null ? <div className="note">{a.feeBps.toFixed(1)} bps</div> : null}
               </td>
               <td className="num">
                 {a.slippageBps !== null ? fmtBps(a.slippageBps) : a.verdict === "unfilled" ? "—" : "n/a"}
-                {a.compareSource === "benchmark" ? <div className="note">vs benchmark</div> : null}
+                {a.compareSource === "benchmark" ? <div className="note">vs benchmark</div> : a.compareSource === "limit" ? <div className="note">vs limit</div> : null}
               </td>
               <td>
                 {a.failure ? (
@@ -103,7 +105,7 @@ export function OrdersTable({
                     </span>
                   </div>
                 ) : (
-                  <VerdictPill v={a.verdict} benchmark={a.compareSource === "benchmark"} compact />
+                  <VerdictPill v={a.verdict} source={a.compareSource} age={benchmarkAge(a)} compact />
                 )}
                 {a.explorerUrl ? (
                   <div className="note" style={{ marginTop: 4 }}>

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { orgAudits } from "@/lib/ledger";
+import { Incomplete } from "@/components/Incomplete";
 import { OrdersTable } from "@/components/OrdersTable";
 import { summarize, type OrderAudit } from "@/lib/audit";
 import { fmtBps, fmtUsd } from "@/lib/format";
@@ -18,7 +19,7 @@ const FILTERS: { key: string; label: string; test: (a: OrderAudit) => boolean }[
 export default async function OrdersPage({ searchParams }: { searchParams: Promise<{ f?: string }> }) {
   const sp = await searchParams;
   const filter = FILTERS.find((f) => f.key === sp.f) ?? FILTERS[0]!;
-  const { audits } = await orgAudits();
+  const { audits, complete } = await orgAudits();
   const shown = audits.filter(filter.test).sort((a, b) => (b.createdAt ?? "").localeCompare(a.createdAt ?? ""));
   const s = summarize(shown);
   return (
@@ -27,7 +28,8 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
         <div>
           <h1>Execution audit</h1>
           <p className="sub">
-            Every order&apos;s fill compared with the reference price True Markets recorded when the order was created. Positive bps means the client did worse.
+            Each fill compared with the reference price Gateway recorded at creation, or, when Gateway recorded none, a fresh public benchmark at order time. Positive bps means the
+            client did worse. Limit orders show improvement against their own limit.
           </p>
         </div>
         <div className="actions">
@@ -43,8 +45,13 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
           </Link>
         ))}
       </nav>
+      <Incomplete complete={complete} />
       <p className="note" style={{ marginBottom: 12 }}>
-        {s.orders} order{s.orders === 1 ? "" : "s"} · {fmtUsd(s.notional)} filled · {fmtUsd(s.fees, 4)} fees · average {s.avgSlippageBps !== null ? fmtBps(s.avgSlippageBps) : "n/a"} vs reference
+        {s.orders} order{s.orders === 1 ? "" : "s"} · {fmtUsd(s.notional)} filled · {fmtUsd(s.fees, 4)} fees · price impact {fmtUsd(s.priceImpactUsd, 4)} · average{" "}
+        {s.gateway.avgBps !== null ? fmtBps(s.gateway.avgBps) : "n/a"} vs Gateway reference ({s.gateway.count}) · {s.benchmark.avgBps !== null ? fmtBps(s.benchmark.avgBps) : "n/a"}{" "}
+        vs public benchmark ({s.benchmark.count}){s.limitFills ? ` · ${s.limitFills} limit fill${s.limitFills === 1 ? "" : "s"} not averaged` : ""}
+        {s.nonUsd ? ` · ${s.nonUsd} non-USD order${s.nonUsd === 1 ? "" : "s"} not in $ totals` : ""}
+        {s.benchmarkUnavailable ? ` · ${s.benchmarkUnavailable} benchmark lookup${s.benchmarkUnavailable === 1 ? "" : "s"} failed` : ""}
       </p>
       <section className="card flush">
         <OrdersTable audits={shown} caption="Order execution audit" />
