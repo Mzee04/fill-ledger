@@ -2,6 +2,10 @@
 
 **Client execution statements and a best-execution audit for fintechs on True Markets Gateway.**
 
+Live demo (recorded mode, 4 real orders from our own test organization): https://fill-ledger.onrender.com
+· How it works: https://fill-ledger.onrender.com/verify
+(Render free tier: the first request after a quiet period can take about a minute to wake up.)
+
 The True Markets Call for Builders promises "a best execution report you can share with your clients".
 The Gateway API returns the raw facts for every order: the reference price at creation, the fill VWAP,
 the fee, the venue and chain, and an explorer link. It has no report endpoint, so a fintech serving
