@@ -1,0 +1,569 @@
+{
+  "meta": {
+    "kind": "recorded",
+    "recorded_at": "2026-11-25T14:52:25.184Z"
+  },
+  "users": [
+    {
+      "user_id": "7cbbeafd-c4e1-4f69-9155-8e96769c79fa",
+      "external_ref_id": "demo-client-1",
+      "created_at": "2026-11-25T14:01:09.434951Z",
+      "wallets": [
+        {
+          "address": "0x0507f24540871848CCa88b0BB462CA101172D9E8",
+          "chain_family": "evm"
+        },
+        {
+          "address": "8g9t8dLgnehvpNFtmZYsTfouhEcDB4p9mkLW9eQZyo2F",
+          "chain_family": "solana"
+        }
+      ]
+    }
+  ],
+  "transactions": [
+    {
+      "id": "dff7eb3d-0307-4598-bdec-844a7bd56fdf",
+      "type": "order",
+      "asset_flow": "out",
+      "status": "completed",
+      "created_at": "2026-11-25T14:52:15.818469Z",
+      "completed_at": "2026-11-25T14:52:16.598978Z",
+      "qty": "0.0083927",
+      "asset_id": "f1626ca4-3b2d-41b4-9500-745472482db1",
+      "asset_symbol": "NVDAC",
+      "tx_hash": "0x2612644008740132ccf33743eb05507938dd62ba3a424c08ca6fde9cf345adb0",
+      "explorer_url": "https://basescan.org/tx/0x2612644008740132ccf33743eb05507938dd62ba3a424c08ca6fde9cf345adb0",
+      "failure_reason": null,
+      "order": {
+        "order_id": "dff7eb3d-0307-4598-bdec-844a7bd56fdf",
+        "base_asset": "NVDAC",
+        "quote_asset": "USDC",
+        "asset_id": "f1626ca4-3b2d-41b4-9500-745472482db1",
+        "asset_symbol": "NVDAC",
+        "economic_asset_id": "b58e6ba0-ecb9-492b-86c6-4aeba2b201fb",
+        "type": "market",
+        "side": "sell",
+        "price": null,
+        "qty": "0.0083927",
+        "qty_unit": "base",
+        "executed_qty": "0.0083927",
+        "leaves_qty": "0",
+        "executed_vwap": "142.267565860807",
+        "fee": "0.002392",
+        "tx_hash": "0x2612644008740132ccf33743eb05507938dd62ba3a424c08ca6fde9cf345adb0",
+        "explorer_url": "https://basescan.org/tx/0x2612644008740132ccf33743eb05507938dd62ba3a424c08ca6fde9cf345adb0",
+        "venue": "defi",
+        "chain": "base",
+        "status": "complete",
+        "created_at": "2026-11-25T14:52:15.818469Z",
+        "updated_at": "2026-11-25T14:52:16.598978Z",
+        "asset_type": "spot",
+        "placed_by": "user"
+      },
+      "user_id": "7cbbeafd-c4e1-4f69-9155-8e96769c79fa",
+      "external_ref_id": "demo-client-1"
+    },
+    {
+      "id": "13d6cd14-de1f-41f6-82cf-98c23c5ed80c",
+      "type": "order",
+      "asset_flow": "out",
+      "status": "completed",
+      "created_at": "2026-11-25T14:52:13.705312Z",
+      "completed_at": "2026-11-25T14:52:14.915276Z",
+      "qty": "0.01399055",
+      "asset_id": "796851ff-07d0-47f1-9f41-ce4336b468a3",
+      "asset_symbol": "NVDAX",
+      "tx_hash": "4BSnjwDPdgRuB48hHQFM1oLe5aBMqJsfzLahokGCvw4WBK7bSqdPTHG72TrrQsx9tY7ZpdfhvGgLjtcZvJHWEfYH",
+      "explorer_url": "https://solscan.io/tx/4BSnjwDPdgRuB48hHQFM1oLe5aBMqJsfzLahokGCvw4WBK7bSqdPTHG72TrrQsx9tY7ZpdfhvGgLjtcZvJHWEfYH",
+      "failure_reason": null,
+      "order": {
+        "order_id": "13d6cd14-de1f-41f6-82cf-98c23c5ed80c",
+        "base_asset": "NVDAX",
+        "quote_asset": "USDC",
+        "asset_id": "796851ff-07d0-47f1-9f41-ce4336b468a3",
+        "asset_symbol": "NVDAX",
+        "economic_asset_id": "ff98fe4c-ca30-4d08-b74d-72abbabe99bc",
+        "type": "market",
+        "side": "sell",
+        "price": null,
+        "qty": "0.01399055",
+        "qty_unit": "base",
+        "executed_qty": "0.01399055",
+        "leaves_qty": "0",
+        "executed_vwap": "141.797356072491",
+        "fee": "0.009979",
+        "tx_hash": "4BSnjwDPdgRuB48hHQFM1oLe5aBMqJsfzLahokGCvw4WBK7bSqdPTHG72TrrQsx9tY7ZpdfhvGgLjtcZvJHWEfYH",
+        "explorer_url": "https://solscan.io/tx/4BSnjwDPdgRuB48hHQFM1oLe5aBMqJsfzLahokGCvw4WBK7bSqdPTHG72TrrQsx9tY7ZpdfhvGgLjtcZvJHWEfYH",
+        "venue": "defi",
+        "chain": "solana",
+        "status": "complete",
+        "created_at": "2026-11-25T14:52:13.705312Z",
+        "updated_at": "2026-11-25T14:52:14.915276Z",
+        "asset_type": "spot",
+        "placed_by": "user"
+      },
+      "user_id": "7cbbeafd-c4e1-4f69-9155-8e96769c79fa",
+      "external_ref_id": "demo-client-1"
+    },
+    {
+      "id": "4091933c-92a4-452c-ba3d-d109eec57d41",
+      "type": "order",
+      "asset_flow": "in",
+      "status": "completed",
+      "created_at": "2026-11-25T14:51:49.864461Z",
+      "completed_at": "2026-11-25T14:51:51.714626Z",
+      "qty": "0.0083927",
+      "asset_id": "f1626ca4-3b2d-41b4-9500-745472482db1",
+      "asset_symbol": "NVDAC",
+      "tx_hash": "0x2b963e198ed6affe5b2a1ef5982614fd69fee5bda9989d62a7b1215729543445",
+      "explorer_url": "https://basescan.org/tx/0x2b963e198ed6affe5b2a1ef5982614fd69fee5bda9989d62a7b1215729543445",
+      "failure_reason": null,
+      "order": {
+        "order_id": "4091933c-92a4-452c-ba3d-d109eec57d41",
+        "base_asset": "NVDAC",
+        "quote_asset": "USDC",
+        "asset_id": "f1626ca4-3b2d-41b4-9500-745472482db1",
+        "asset_symbol": "NVDAC",
+        "economic_asset_id": "b58e6ba0-ecb9-492b-86c6-4aeba2b201fb",
+        "type": "market",
+        "side": "buy",
+        "price": null,
+        "qty": "1.2",
+        "qty_unit": "quote",
+        "executed_qty": "0.0083927",
+        "leaves_qty": "0",
+        "executed_vwap": "142.981400502818",
+        "fee": "0.0024",
+        "tx_hash": "0x2b963e198ed6affe5b2a1ef5982614fd69fee5bda9989d62a7b1215729543445",
+        "explorer_url": "https://basescan.org/tx/0x2b963e198ed6affe5b2a1ef5982614fd69fee5bda9989d62a7b1215729543445",
+        "venue": "defi",
+        "chain": "base",
+        "status": "complete",
+        "created_at": "2026-11-25T14:51:49.864461Z",
+        "updated_at": "2026-11-25T14:51:51.714626Z",
+        "asset_type": "spot",
+        "placed_by": "user"
+      },
+      "user_id": "7cbbeafd-c4e1-4f69-9155-8e96769c79fa",
+      "external_ref_id": "demo-client-1"
+    },
+    {
+      "id": "d171658e-589a-49c6-886a-777e3e34119c",
+      "type": "order",
+      "asset_flow": "in",
+      "status": "completed",
+      "created_at": "2026-11-25T14:36:22.614328Z",
+      "completed_at": "2026-11-25T14:36:23.883974Z",
+      "qty": "0.01399055",
+      "asset_id": "796851ff-07d0-47f1-9f41-ce4336b468a3",
+      "asset_symbol": "NVDAX",
+      "tx_hash": "i4oucQFysHg7eCgsvhs3YTcz1KFEfjeJh184uWWFWcrLeGZ7kUuhpNQz7A9ggaACC1AtcatQnN6eU9w52qTgB3r",
+      "explorer_url": "https://solscan.io/tx/i4oucQFysHg7eCgsvhs3YTcz1KFEfjeJh184uWWFWcrLeGZ7kUuhpNQz7A9ggaACC1AtcatQnN6eU9w52qTgB3r",
+      "failure_reason": null,
+      "order": {
+        "order_id": "d171658e-589a-49c6-886a-777e3e34119c",
+        "base_asset": "NVDAX",
+        "quote_asset": "USDC",
+        "asset_id": "796851ff-07d0-47f1-9f41-ce4336b468a3",
+        "asset_symbol": "NVDAX",
+        "economic_asset_id": "ff98fe4c-ca30-4d08-b74d-72abbabe99bc",
+        "type": "market",
+        "side": "buy",
+        "price": null,
+        "qty": "2",
+        "qty_unit": "quote",
+        "executed_qty": "0.01399055",
+        "leaves_qty": "0",
+        "executed_vwap": "142.953636561822",
+        "fee": "0.01",
+        "tx_hash": "i4oucQFysHg7eCgsvhs3YTcz1KFEfjeJh184uWWFWcrLeGZ7kUuhpNQz7A9ggaACC1AtcatQnN6eU9w52qTgB3r",
+        "explorer_url": "https://solscan.io/tx/i4oucQFysHg7eCgsvhs3YTcz1KFEfjeJh184uWWFWcrLeGZ7kUuhpNQz7A9ggaACC1AtcatQnN6eU9w52qTgB3r",
+        "venue": "defi",
+        "chain": "solana",
+        "status": "complete",
+        "created_at": "2026-11-25T14:36:22.614328Z",
+        "updated_at": "2026-11-25T14:36:23.883974Z",
+        "asset_type": "spot",
+        "placed_by": "user"
+      },
+      "user_id": "7cbbeafd-c4e1-4f69-9155-8e96769c79fa",
+      "external_ref_id": "demo-client-1"
+    }
+  ],
+  "stats": {
+    "24h": {
+      "window": "24h",
+      "volume": "6.377832",
+      "orders": 4,
+      "filled_orders": 4,
+      "fees": "0.024771",
+      "trading_users": 1,
+      "last_order_at": "2026-11-25T14:52:15.818469Z",
+      "series": [
+        {
+          "timestamp": "2026-11-24T15:00:00Z",
+          "volume": "0",
+          "orders": 0
+        },
+        {
+          "timestamp": "2026-11-24T16:00:00Z",
+          "volume": "0",
+          "orders": 0
+        },
+        {
+          "timestamp": "2026-11-24T17:00:00Z",
+          "volume": "0",
+          "orders": 0
+        },
+        {
+          "timestamp": "2026-11-24T18:00:00Z",
+          "volume": "0",
+          "orders": 0
+        },
+        {
+          "timestamp": "2026-11-24T19:00:00Z",
+          "volume": "0",
+          "orders": 0
+        },
+        {
+          "timestamp": "2026-11-24T20:00:00Z",
+          "volume": "0",
+          "orders": 0
+        },
+        {
+          "timestamp": "2026-11-24T21:00:00Z",
+          "volume": "0",
+          "orders": 0
+        },
+        {
+          "timestamp": "2026-11-24T22:00:00Z",
+          "volume": "0",
+          "orders": 0
+        },
+        {
+          "timestamp": "2026-11-24T23:00:00Z",
+          "volume": "0",
+          "orders": 0
+        },
+        {
+          "timestamp": "2026-11-25T00:00:00Z",
+          "volume": "0",
+          "orders": 0
+        },
+        {
+          "timestamp": "2026-11-25T01:00:00Z",
+          "volume": "0",
+          "orders": 0
+        },
+        {
+          "timestamp": "2026-11-25T02:00:00Z",
+          "volume": "0",
+          "orders": 0
+        },
+        {
+          "timestamp": "2026-11-25T03:00:00Z",
+          "volume": "0",
+          "orders": 0
+        },
+        {
+          "timestamp": "2026-11-25T04:00:00Z",
+          "volume": "0",
+          "orders": 0
+        },
+        {
+          "timestamp": "2026-11-25T05:00:00Z",
+          "volume": "0",
+          "orders": 0
+        },
+        {
+          "timestamp": "2026-11-25T06:00:00Z",
+          "volume": "0",
+          "orders": 0
+        },
+        {
+          "timestamp": "2026-11-25T07:00:00Z",
+          "volume": "0",
+          "orders": 0
+        },
+        {
+          "timestamp": "2026-11-25T08:00:00Z",
+          "volume": "0",
+          "orders": 0
+        },
+        {
+          "timestamp": "2026-11-25T09:00:00Z",
+          "volume": "0",
+          "orders": 0
+        },
+        {
+          "timestamp": "2026-11-25T10:00:00Z",
+          "volume": "0",
+          "orders": 0
+        },
+        {
+          "timestamp": "2026-11-25T11:00:00Z",
+          "volume": "0",
+          "orders": 0
+        },
+        {
+          "timestamp": "2026-11-25T12:00:00Z",
+          "volume": "0",
+          "orders": 0
+        },
+        {
+          "timestamp": "2026-11-25T13:00:00Z",
+          "volume": "0",
+          "orders": 0
+        },
+        {
+          "timestamp": "2026-11-25T14:00:00Z",
+          "volume": "6.377832",
+          "orders": 4
+        }
+      ],
+      "top_assets": [
+        {
+          "asset_id": "796851ff-07d0-47f1-9f41-ce4336b468a3",
+          "asset_symbol": "NVDAX",
+          "volume": "3.983823"
+        },
+        {
+          "asset_id": "f1626ca4-3b2d-41b4-9500-745472482db1",
+          "asset_symbol": "NVDAC",
+          "volume": "2.394009"
+        }
+      ]
+    },
+    "7d": {
+      "window": "7d",
+      "volume": "6.377832",
+      "orders": 4,
+      "filled_orders": 4,
+      "fees": "0.024771",
+      "trading_users": 1,
+      "last_order_at": "2026-11-25T14:52:15.818469Z",
+      "series": [
+        {
+          "timestamp": "2026-11-19T00:00:00Z",
+          "volume": "0",
+          "orders": 0
+        },
+        {
+          "timestamp": "2026-11-20T00:00:00Z",
+          "volume": "0",
+          "orders": 0
+        },
+        {
+          "timestamp": "2026-11-21T00:00:00Z",
+          "volume": "0",
+          "orders": 0
+        },
+        {
+          "timestamp": "2026-11-22T00:00:00Z",
+          "volume": "0",
+          "orders": 0
+        },
+        {
+          "timestamp": "2026-11-23T00:00:00Z",
+          "volume": "0",
+          "orders": 0
+        },
+        {
+          "timestamp": "2026-11-24T00:00:00Z",
+          "volume": "0",
+          "orders": 0
+        },
+        {
+          "timestamp": "2026-11-25T00:00:00Z",
+          "volume": "6.377832",
+          "orders": 4
+        }
+      ],
+      "top_assets": [
+        {
+          "asset_id": "796851ff-07d0-47f1-9f41-ce4336b468a3",
+          "asset_symbol": "NVDAX",
+          "volume": "3.983823"
+        },
+        {
+          "asset_id": "f1626ca4-3b2d-41b4-9500-745472482db1",
+          "asset_symbol": "NVDAC",
+          "volume": "2.394009"
+        }
+      ]
+    },
+    "30d": {
+      "window": "30d",
+      "volume": "6.377832",
+      "orders": 4,
+      "filled_orders": 4,
+      "fees": "0.024771",
+      "trading_users": 1,
+      "last_order_at": "2026-11-25T14:52:15.818469Z",
+      "series": [
+        {
+          "timestamp": "2026-10-27T00:00:00Z",
+          "volume": "0",
+          "orders": 0
+        },
+        {
+          "timestamp": "2026-10-28T00:00:00Z",
+          "volume": "0",
+          "orders": 0
+        },
+        {
+          "timestamp": "2026-10-29T00:00:00Z",
+          "volume": "0",
+          "orders": 0
+        },
+        {
+          "timestamp": "2026-10-30T00:00:00Z",
+          "volume": "0",
+          "orders": 0
+        },
+        {
+          "timestamp": "2026-10-31T00:00:00Z",
+          "volume": "0",
+          "orders": 0
+        },
+        {
+          "timestamp": "2026-11-01T00:00:00Z",
+          "volume": "0",
+          "orders": 0
+        },
+        {
+          "timestamp": "2026-11-02T00:00:00Z",
+          "volume": "0",
+          "orders": 0
+        },
+        {
+          "timestamp": "2026-11-03T00:00:00Z",
+          "volume": "0",
+          "orders": 0
+        },
+        {
+          "timestamp": "2026-11-04T00:00:00Z",
+          "volume": "0",
+          "orders": 0
+        },
+        {
+          "timestamp": "2026-11-05T00:00:00Z",
+          "volume": "0",
+          "orders": 0
+        },
+        {
+          "timestamp": "2026-11-06T00:00:00Z",
+          "volume": "0",
+          "orders": 0
+        },
+        {
+          "timestamp": "2026-11-07T00:00:00Z",
+          "volume": "0",
+          "orders": 0
+        },
+        {
+          "timestamp": "2026-11-08T00:00:00Z",
+          "volume": "0",
+          "orders": 0
+        },
+        {
+          "timestamp": "2026-11-09T00:00:00Z",
+          "volume": "0",
+          "orders": 0
+        },
+        {
+          "timestamp": "2026-11-10T00:00:00Z",
+          "volume": "0",
+          "orders": 0
+        },
+        {
+          "timestamp": "2026-11-11T00:00:00Z",
+          "volume": "0",
+          "orders": 0
+        },
+        {
+          "timestamp": "2026-11-12T00:00:00Z",
+          "volume": "0",
+          "orders": 0
+        },
+        {
+          "timestamp": "2026-11-13T00:00:00Z",
+          "volume": "0",
+          "orders": 0
+        },
+        {
+          "timestamp": "2026-11-14T00:00:00Z",
+          "volume": "0",
+          "orders": 0
+        },
+        {
+          "timestamp": "2026-11-15T00:00:00Z",
+          "volume": "0",
+          "orders": 0
+        },
+        {
+          "timestamp": "2026-11-16T00:00:00Z",
+          "volume": "0",
+          "orders": 0
+        },
+        {
+          "timestamp": "2026-11-17T00:00:00Z",
+          "volume": "0",
+          "orders": 0
+        },
+        {
+          "timestamp": "2026-11-18T00:00:00Z",
+          "volume": "0",
+          "orders": 0
+        },
+        {
+          "timestamp": "2026-11-19T00:00:00Z",
+          "volume": "0",
+          "orders": 0
+        },
+        {
+          "timestamp": "2026-11-20T00:00:00Z",
+          "volume": "0",
+          "orders": 0
+        },
+        {
+          "timestamp": "2026-11-21T00:00:00Z",
+          "volume": "0",
+          "orders": 0
+        },
+        {
+          "timestamp": "2026-11-22T00:00:00Z",
+          "volume": "0",
+          "orders": 0
+        },
+        {
+          "timestamp": "2026-11-23T00:00:00Z",
+          "volume": "0",
+          "orders": 0
+        },
+        {
+          "timestamp": "2026-11-24T00:00:00Z",
+          "volume": "0",
+          "orders": 0
+        },
+        {
+          "timestamp": "2026-11-25T00:00:00Z",
+          "volume": "6.377832",
+          "orders": 4
+        }
+      ],
+      "top_assets": [
+        {
+          "asset_id": "796851ff-07d0-47f1-9f41-ce4336b468a3",
+          "asset_symbol": "NVDAX",
+          "volume": "3.983823"
+        },
+        {
+          "asset_id": "f1626ca4-3b2d-41b4-9500-745472482db1",
+          "asset_symbol": "NVDAC",
+          "volume": "2.394009"
+        }
+      ]
+    }
+  }
+}

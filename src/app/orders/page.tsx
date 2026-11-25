@@ -1,0 +1,54 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { orgAudits } from "@/lib/ledger";
+import { OrdersTable } from "@/components/OrdersTable";
+import { summarize, type OrderAudit } from "@/lib/audit";
+import { fmtBps, fmtUsd } from "@/lib/format";
+
+export const metadata: Metadata = { title: "Execution audit" };
+export const dynamic = "force-dynamic";
+
+const FILTERS: { key: string; label: string; test: (a: OrderAudit) => boolean }[] = [
+  { key: "all", label: "All", test: () => true },
+  { key: "worse", label: "Worse than reference", test: (a) => a.verdict === "worse" },
+  { key: "failed", label: "Failed / canceled", test: (a) => Boolean(a.failure) },
+  { key: "filled", label: "Filled", test: (a) => a.verdict !== "unfilled" },
+];
+
+export default async function OrdersPage({ searchParams }: { searchParams: Promise<{ f?: string }> }) {
+  const sp = await searchParams;
+  const filter = FILTERS.find((f) => f.key === sp.f) ?? FILTERS[0]!;
+  const { audits } = await orgAudits();
+  const shown = audits.filter(filter.test).sort((a, b) => (b.createdAt ?? "").localeCompare(a.createdAt ?? ""));
+  const s = summarize(shown);
+  return (
+    <>
+      <div className="page-head">
+        <div>
+          <h1>Execution audit</h1>
+          <p className="sub">
+            Every order&apos;s fill compared with the reference price True Markets recorded when the order was created. Positive bps means the client did worse.
+          </p>
+        </div>
+        <div className="actions">
+          <a className="btn" href="/api/export/org" download>
+            Download CSV
+          </a>
+        </div>
+      </div>
+      <nav className="tabs" aria-label="Filter orders" style={{ marginBottom: 14 }}>
+        {FILTERS.map((f) => (
+          <Link key={f.key} href={f.key === "all" ? "/orders" : `/orders?f=${f.key}`} aria-current={f.key === filter.key ? "true" : undefined}>
+            {f.label}
+          </Link>
+        ))}
+      </nav>
+      <p className="note" style={{ marginBottom: 12 }}>
+        {s.orders} order{s.orders === 1 ? "" : "s"} · {fmtUsd(s.notional)} filled · {fmtUsd(s.fees, 4)} fees · average {s.avgSlippageBps !== null ? fmtBps(s.avgSlippageBps) : "n/a"} vs reference
+      </p>
+      <section className="card flush">
+        <OrdersTable audits={shown} caption="Order execution audit" />
+      </section>
+    </>
+  );
+}

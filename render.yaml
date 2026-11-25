@@ -1,0 +1,18 @@
+# Render Blueprint for the public, judge-facing demo (recorded mode: no API key on the host).
+services:
+  - type: web
+    name: fill-ledger
+    runtime: node
+    plan: free
+    buildCommand: npm ci && npm run build
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: FILL_LEDGER_MODE
+        value: recorded
+      - key: CONSOLE_PUBLIC
+        value: "true"
+      - key: NEXT_TELEMETRY_DISABLED
+        value: "1"
+      - key: STATEMENT_LINK_SECRET
+        generateValue: true
